@@ -10,10 +10,14 @@ if (!/^\d+\.\d+\.\d+$/.test(manifest.version) || !Number.isFinite(Date.parse(man
 const tag = 'launcher-v' + manifest.version;
 if (process.argv[3] && process.argv[3] !== tag) throw Error('Release tag does not match package version');
 const target = manifest.platforms?.['windows-x86_64'];
-const names = (await readdir(directory)).filter(name => name.endsWith('.exe'));
+const files = await readdir(directory);
+const names = files.filter(name => name.endsWith('.exe'));
 if (names.length !== 1 || !/^[\w. -]+\.exe$/.test(names[0])) throw Error('Expected the single NSIS bundler executable');
 const [installer] = names;
 const expected = [installer, installer + '.sig', 'latest.json', 'release-notes.md'];
+if (files.length !== expected.length + 1 || !files.includes('SHA256SUMS.txt') || !expected.every(name => files.includes(name))) {
+  throw Error('Unexpected release asset set');
+}
 const signature = (await read(installer+'.sig')).toString('utf8').trim();
 if (target?.url !== repository+tag+'/'+encodeURIComponent(installer) || target.signature !== signature || !signature ||
     !/^[A-Za-z0-9+/]+={0,2}$/.test(signature)) throw Error('Manifest, package URL or signature mismatch');
